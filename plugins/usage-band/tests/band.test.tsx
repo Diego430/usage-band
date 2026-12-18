@@ -1,12 +1,12 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { duration, isTestCommand, testResult, timeToLimit } from '../hooks/format'
+import { duration, isTestCommand, layout, testResult, timeToLimit } from '../hooks/format'
 
 const BAND = {
   plugin: 'usage-band',
   component: 'AbovePrompt',
   surface: 'vscode',
-  props: { hasSurvey: false, isCollapsed: false, isWorking: false, bodyColumns: 100, maxRows: 10, scroll: { offset: 0, bodyRows: 10 }, view: {} },
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, bodyColumns: 120, maxRows: 10, scroll: { offset: 0, bodyRows: 10 }, view: {} },
 } as const
 
 test('test commands and their results', () => {
@@ -24,6 +24,27 @@ test('the projection shows only when the limit comes before the reset', () => {
   expect(timeToLimit(30, 3 * hour)).toBe(undefined)
   expect(timeToLimit(20, 4.9 * hour)).toBe(undefined)
   expect(timeToLimit(100, hour)).toBe(undefined)
+})
+
+test('details go one by one as the row gets narrower', () => {
+  const limits = [
+    { label: 'Session', short: '5h', used: 96, reset: '3h 0m', projection: '1h 20m' },
+    { label: 'Week', short: '7d', used: 80, reset: '3d 4h' },
+    { label: 'Context', short: 'ctx', used: 62 },
+  ]
+  const row = (columns: number) => {
+    const { usage, work } = layout(limits, 750_000, { state: 'pass', passed: 34 }, columns)
+    const join = (items: typeof usage) => items.map(parts => parts.map(p => p.text).join('')).join('  │  ')
+    return `${join(usage)}  ${join(work)}`
+  }
+  const full = 'Session 96% ↻ 3h 0m limit in ~1h 20m  │  Week 80% ↻ 3d 4h  │  Context 62%  Worked 12m 30s  │  ✓ 34 tests passed'
+  expect(row(full.length)).toBe(full)
+  expect(row(full.length - 1)).toBe('Session 96% ↻ 3h 0m limit in ~1h 20m  │  Week 80% ↻ 3d 4h  │  Context 62%  ✓ 34 tests passed')
+  expect(row(80)).toBe('Session 96% limit in ~1h 20m  │  Week 80%  │  Context 62%  ✓ 34 tests passed')
+  expect(row(60)).toBe('Session 96% ~1h 20m  │  Week 80%  │  Context 62%  ✓ 34')
+  expect(row(50)).toBe('5h 96% ~1h 20m  │  7d 80%  │  ctx 62%  ✓ 34')
+  expect(row(39)).toBe('5h 96%  │  7d 80%  │  ctx 62%  ✓ 34')
+  expect(layout(limits, 0, null, 120).usage.map(parts => parts[1]?.color)).toEqual(['error', 'warning', undefined])
 })
 
 test('the row shows limits, work time and tests', async ($, on) => {
@@ -44,7 +65,7 @@ test('the row shows limits, work time and tests', async ($, on) => {
   await $.turn.complete({ answer: '', durationMs: 90_000, isAborted: false, turnId: 't', reason: 'answer' })
   await $.tool.call({ tool: 'PowerShell', command: 'pnpm test:int' })
   const ui = await $.ui.mount(BAND)
-  for (const text of [/Session 85% used · ↻ 2h 10m/, /limit in ~30m 0s/, /Context 62%/, /Week 0% used/, /Worked 1m 30s/, /34 tests passed/]) {
+  for (const text of [/Session 85% ↻ 2h 10m limit in ~30m 0s/, /│/, /Context 62%/, /Week 0%/, /Worked 1m 30s/, /34 tests passed/]) {
     expect(await ui.find({ type: 'Text', text })).toBeDefined()
   }
   await ui.unmount()

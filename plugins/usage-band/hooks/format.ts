@@ -45,3 +45,49 @@ export function timeToLimit(percentUsed: number, leftMs: number): number | undef
   const toLimit = ((100 - percentUsed) * elapsed) / percentUsed
   return toLimit < leftMs ? toLimit : undefined
 }
+
+export type Part = { text: string; color?: 'success' | 'warning' | 'error'; bold?: boolean; dimColor?: boolean }
+export type Limit = { label: string; short: string; used: number; reset?: string; projection?: string }
+export type Groups = { usage: Part[][]; work: Part[][] }
+
+const level = (percent: number) => (percent >= 95 ? 'error' : percent >= 80 ? 'warning' : undefined)
+
+function testsPart({ state, passed, failed }: Tests, isShort: boolean): Part {
+  if (state === 'stale') return { text: isShort ? 'Tests outdated' : 'Code changed since last tests', dimColor: true }
+  const [mark, count, color] = state === 'pass' ? (['✓', passed, 'success'] as const) : (['✗', failed, 'error'] as const)
+  if (count === undefined) return { text: `${mark} tests ${state === 'pass' ? 'passed' : 'failed'}`, color }
+  return { text: isShort ? `${mark} ${count}` : `${mark} ${count} tests ${state === 'pass' ? 'passed' : 'failed'}`, color }
+}
+
+/** Cells between two items of a group (`  │  `), and the least between the two groups. */
+const SEPARATOR = 5
+const GROUP_GAP = 2
+
+const width = (items: Part[][]) =>
+  items.flat().reduce((sum, p) => sum + p.text.length, 0) + SEPARATOR * Math.max(0, items.length - 1)
+
+/**
+ * The row's items, with as much detail as fits in `columns`. Short of room it drops the work time, then the resets,
+ * then shortens the texts and the labels, and drops the projection last.
+ */
+export function layout(limits: Limit[], busyMs: number, tests: Tests | null, columns: number): Groups {
+  const at = (cut: number): Groups => ({
+    usage: limits.map(l => [
+      { text: `${cut < 4 ? l.label : l.short} `, dimColor: true },
+      { text: `${l.used}%`, bold: true, color: level(l.used) },
+      ...(l.reset !== undefined && cut < 2 ? [{ text: ` ↻ ${l.reset}`, dimColor: true }] : []),
+      ...(l.projection !== undefined && cut < 5
+        ? [{ text: ` ${cut < 3 ? 'limit in ' : ''}~${l.projection}`, color: 'warning' as const }]
+        : []),
+    ]),
+    work: [
+      ...(busyMs > 0 && cut < 1 ? [[{ text: `Worked ${duration(busyMs)}`, dimColor: true }]] : []),
+      ...(tests ? [[testsPart(tests, cut >= 3)]] : []),
+    ],
+  })
+  for (let cut = 0; cut < 5; cut++) {
+    const groups = at(cut)
+    if (width(groups.usage) + GROUP_GAP + width(groups.work) <= columns) return groups
+  }
+  return at(5)
+}

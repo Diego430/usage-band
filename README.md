@@ -3,7 +3,7 @@
 A Claude Code plugin that adds one row above the prompt with your usage limits and the state of the current session.
 
 ```text
-Session 60% used · ↻ 3h 0m · limit in ~1h 20m   Week 41% used · ↻ 3d 4h   Context 62%   Worked 12m 30s   ✓ 34 tests passed
+Session 60% ↻ 3h 0m limit in ~1h 20m  │  Week 41% ↻ 3d 4h  │  Context 62%      Worked 12m 30s  │  ✓ 34 tests passed
 ```
 
 ## Install
@@ -23,14 +23,16 @@ The plugin was developed and tested on Claude Code 2.1.352. It uses hooks module
 
 | Value | Meaning |
 |---|---|
-| `Session 60% used · ↻ 3h 0m` | Share of the 5-hour limit you have used, and the time to its reset |
+| `Session 60% ↻ 3h 0m` | Share of the 5-hour limit you have used, and the time to its reset |
 | `limit in ~1h 20m` | Shown only when, at your current pace, you would reach the session limit before it resets |
-| `Week 41% used · ↻ 3d 4h` | Share of the 7-day limit you have used, and the time to its reset |
+| `Week 41% ↻ 3d 4h` | Share of the 7-day limit you have used, and the time to its reset |
 | `Context 62%` | How full the model's context window is |
 | `Worked 12m 30s` | Time Claude spent working in this session, subagents included |
 | `✓ 34 tests passed` | Result of the last test run. It becomes `Code changed since last tests` when Claude edits code afterwards |
 
-Limits and context turn yellow at 80%. `/clear` resets the work time and the test result.
+Limits and context turn yellow at 80% and red at 95%. `/clear` resets the work time and the test result.
+
+When the row is too narrow, it drops the work time first, then the reset times. It then shortens the texts and labels (`5h`, `7d`, `ctx`), and drops the projection last.
 
 ## Good to know
 
