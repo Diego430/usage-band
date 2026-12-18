@@ -1,0 +1,19 @@
+name: test
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Pinned so that a new Claude Code release cannot break an unrelated pull request.
+      - run: npm install -g @anthropic-ai/claude-code@2.1.352
+      - run: claude plugin validate --strict .
+      # With --strict, a type error in the hooks module or in the tests fails too.
+      - run: claude plugin validate --strict plugins/usage-band
+      - run: claude plugin test plugins/usage-band
