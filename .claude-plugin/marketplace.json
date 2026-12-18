@@ -1,0 +1,12 @@
+{
+  "name": "usage-band",
+  "owner": { "name": "Diego430" },
+  "description": "Claude Code plugin that shows usage limits and session status above the prompt",
+  "plugins": [
+    {
+      "name": "usage-band",
+      "source": "./plugins/usage-band",
+      "description": "One row above the prompt: session and week limits, context, work time, and the last test result"
+    }
+  ]
+}
